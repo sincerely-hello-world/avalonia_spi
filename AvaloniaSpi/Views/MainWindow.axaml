@@ -1,0 +1,860 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AvaloniaSpi.ViewModels"
+        xmlns:models="using:AvaloniaSpi.Models"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="900"
+        Width="1280" Height="900"
+        MinWidth="1080" MinHeight="740"
+        x:Class="AvaloniaSpi.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="SPI 单像素成像操控仪表盘 (界面 A)">
+
+    <Design.DataContext>
+        <vm:MainViewModel />
+    </Design.DataContext>
+
+    <Window.Styles>
+        <!-- 外层面板卡片 -->
+        <Style Selector="Border.panel-frame">
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseMediumLowBrush}" />
+        </Style>
+
+        <!-- 操作设置区域样式 -->
+        <Style Selector="Border.control-zone">
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+        </Style>
+
+        <!-- 信息展示区域样式（与操作设置区严格分离） -->
+        <Style Selector="Border.display-zone">
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="#0A808080" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+        </Style>
+
+        <!-- 安全锁告警框高亮 -->
+        <Style Selector="Border.safety-banner">
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="#2216A34A" />
+            <Setter Property="Background" Value="#1416A34A" />
+        </Style>
+        <Style Selector="Border.safety-banner.locked">
+            <Setter Property="BorderBrush" Value="#DC2626" />
+            <Setter Property="Background" Value="#1FDC2626" />
+        </Style>
+
+        <!-- 步骤之间的明显分割线 -->
+        <Style Selector="Separator.step-divider">
+            <Setter Property="Height" Value="2" />
+            <Setter Property="Margin" Value="0,6" />
+            <Setter Property="Opacity" Value="0.65" />
+        </Style>
+
+        <Style Selector="TextBlock.zone-tag">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Opacity" Value="0.6" />
+        </Style>
+
+        <!-- 正式实验开始按钮：默认系统色；确认后锁定并变绿显示“采样进行中” -->
+        <Style Selector="Button.start-experiment.active:disabled">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Button.start-experiment.active:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#16A34A" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="#15803D" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+
+        <!-- 红色的终止实验按钮样式 -->
+        <Style Selector="Button.terminate-experiment /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#DC2626" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="#B91C1C" />
+        </Style>
+        <Style Selector="Button.terminate-experiment:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#B91C1C" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.terminate-experiment:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#991B1B" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.terminate-experiment:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#44DC2626" />
+            <Setter Property="Foreground" Value="#88FFFFFF" />
+        </Style>
+
+        <!-- 紧凑的串口消息列表项（固定可视最新 5 条，可滑动查看 100 条） -->
+        <Style Selector="ListBox.serial-feed ListBoxItem">
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="MinHeight" Value="21" />
+        </Style>
+
+        <Style Selector="ListBox.event-feed ListBoxItem">
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="MinHeight" Value="20" />
+        </Style>
+    </Window.Styles>
+
+    <Grid RowDefinitions="Auto,*" Margin="16,12" RowSpacing="10">
+
+        <!-- 顶部：主/副显示器状态展示与刷新操作分离 -->
+        <Border Grid.Row="0" Classes="panel-frame" Padding="14,8">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                <TextBlock Text="SPI 采样操控仪表盘 (界面 A)"
+                           FontSize="15.5"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+
+                <Border Grid.Column="1" Classes="display-zone" Padding="10,4">
+                    <TextBlock Text="{Binding DisplayStatusText}"
+                               FontSize="12"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                </Border>
+
+                <Button Grid.Column="2"
+                        Content="刷新显示器"
+                        Padding="10,4"
+                        VerticalAlignment="Center"
+                        Command="{Binding RefreshScreensCommand}" />
+            </Grid>
+        </Border>
+
+        <!-- 主体双列：左侧（分步设置与测试 + 左下角固定设置引导） | 右侧（正式实验操作与右侧固定实验信息） -->
+        <Grid Grid.Row="1" ColumnDefinitions="1.82*,1.0*" ColumnSpacing="14">
+
+            <!-- ======================= 左侧区域 ======================= -->
+            <Grid Grid.Column="0" RowDefinitions="*,Auto" RowSpacing="10">
+
+                <!-- 左上方滚动区：步骤 1 ~ 4，每步严格采用【操作设置区 + 信息展示区】分离，并用分割线隔离 -->
+                <Border Grid.Row="0" Classes="panel-frame" Padding="14,12">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Padding="0,0,6,0">
+                        <StackPanel Spacing="10">
+
+                            <!-- ==================== 步骤 1 ==================== -->
+                            <StackPanel Spacing="8" IsEnabled="{Binding CanEditParametersAndIdle}">
+                                <TextBlock Text="1. 采样图案文件夹路径选择与加载/预处理"
+                                           FontSize="14.5"
+                                           FontWeight="SemiBold" />
+
+                                <!-- 操作设置区 -->
+                                <Border Classes="control-zone">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Classes="zone-tag" Text="操作设置" />
+                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                            <TextBox Grid.Column="0"
+                                                     Text="{Binding PatternFolderPath}"
+                                                     PlaceholderText="输入或选择 SPI 采样图案文件夹路径..." />
+                                            <Button Grid.Column="1"
+                                                    Content="浏览..."
+                                                    Command="{Binding BrowsePatternFolderCommand}" />
+                                            <Button Grid.Column="2"
+                                                    Content="重新加载"
+                                                    Command="{Binding ReloadPatternFolderCommand}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 信息展示区 -->
+                                <Border Classes="display-zone">
+                                    <StackPanel Spacing="8">
+                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                            <TextBlock Classes="zone-tag" Text="信息展示" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1"
+                                                       Margin="10,0"
+                                                       Text="{Binding PatternFolderSummary}"
+                                                       FontSize="12"
+                                                       Opacity="0.82"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding DetectedPatternCount, StringFormat='图案总数: {0} 张'}"
+                                                       FontSize="12.5"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+
+                                        <!-- 3 张横向预览图（仅作预览） -->
+                                        <ItemsControl ItemsSource="{Binding PreviewPatterns}"
+                                                      IsVisible="{Binding HasPreviewPatterns}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Columns="3" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="models:PatternPreviewItem">
+                                                    <Border Margin="4,0"
+                                                            Padding="6"
+                                                            CornerRadius="5"
+                                                            BorderThickness="1"
+                                                            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                                                        <StackPanel Spacing="4">
+                                                            <Border Height="66"
+                                                                    Background="Black"
+                                                                    CornerRadius="4"
+                                                                    ClipToBounds="True">
+                                                                <Image Source="{Binding Thumbnail}"
+                                                                       Stretch="Uniform"
+                                                                       RenderOptions.BitmapInterpolationMode="None" />
+                                                            </Border>
+                                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                                                                <TextBlock Text="{Binding IndexLabel}"
+                                                                           FontSize="11"
+                                                                           FontWeight="SemiBold"
+                                                                           Opacity="0.75" />
+                                                                <TextBlock Grid.Column="1"
+                                                                           Text="{Binding FileName}"
+                                                                           FontSize="11"
+                                                                           Opacity="0.8"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                            </Grid>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- 步骤 1 / 步骤 2 分割线 -->
+                            <Separator Classes="step-divider" />
+
+                            <!-- ==================== 步骤 2 ==================== -->
+                            <StackPanel Spacing="8">
+                                <!-- 干净的步骤标题栏（最新信息移至下方信息展示区专属一行） -->
+                                <TextBlock Text="2. 串口 MCU 数据验证"
+                                           FontSize="14.5"
+                                           FontWeight="SemiBold" />
+
+                                <!-- 操作设置区 -->
+                                <Border Classes="control-zone">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Classes="zone-tag" Text="操作设置 — 物理串口连接、自定义 MCU 指令与接收控制" />
+
+                                        <!-- 第 1 行：物理串口基础参数（全部直接平铺展开，默认 460800 8N1） -->
+                                        <Grid ColumnDefinitions="1.4*,Auto,0.95*,0.72*,0.82*,0.82*,Auto" ColumnSpacing="6">
+                                            <StackPanel Grid.Column="0" Spacing="3" IsEnabled="{Binding CanEditSerialSettings}">
+                                                <TextBlock Text="串口设备" FontSize="11.5" Opacity="0.75" />
+                                                <ComboBox HorizontalAlignment="Stretch"
+                                                          IsEditable="True"
+                                                          ItemsSource="{Binding AvailablePorts}"
+                                                          Text="{Binding SelectedPort}"
+                                                          PlaceholderText="/dev/ttyACM0" />
+                                            </StackPanel>
+
+                                            <Button Grid.Column="1"
+                                                    VerticalAlignment="Bottom"
+                                                    Content="刷新"
+                                                    IsEnabled="{Binding CanEditSerialSettings}"
+                                                    Command="{Binding RefreshSerialPortsCommand}" />
+
+                                            <StackPanel Grid.Column="2" Spacing="3" IsEnabled="{Binding CanEditSerialSettings}">
+                                                <TextBlock Text="波特率" FontSize="11.5" Opacity="0.75" />
+                                                <ComboBox HorizontalAlignment="Stretch"
+                                                          ItemsSource="{Binding AvailableBaudRates}"
+                                                          SelectedItem="{Binding SelectedBaudRate}" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="3" Spacing="3" IsEnabled="{Binding CanEditSerialSettings}">
+                                                <TextBlock Text="数据位" FontSize="11.5" Opacity="0.75" />
+                                                <ComboBox HorizontalAlignment="Stretch"
+                                                          ItemsSource="{Binding AvailableDataBits}"
+                                                          SelectedItem="{Binding SelectedDataBits}" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="4" Spacing="3" IsEnabled="{Binding CanEditSerialSettings}">
+                                                <TextBlock Text="停止位" FontSize="11.5" Opacity="0.75" />
+                                                <ComboBox HorizontalAlignment="Stretch"
+                                                          ItemsSource="{Binding AvailableStopBits}"
+                                                          SelectedItem="{Binding SelectedStopBits}" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="5" Spacing="3" IsEnabled="{Binding CanEditSerialSettings}">
+                                                <TextBlock Text="校验位" FontSize="11.5" Opacity="0.75" />
+                                                <ComboBox HorizontalAlignment="Stretch"
+                                                          ItemsSource="{Binding AvailableParities}"
+                                                          SelectedItem="{Binding SelectedParity}" />
+                                            </StackPanel>
+
+                                            <Button Grid.Column="6"
+                                                    VerticalAlignment="Bottom"
+                                                    MinWidth="88"
+                                                    HorizontalContentAlignment="Center"
+                                                    Content="{Binding SerialToggleButtonText}"
+                                                    Command="{Binding ToggleSerialPortCommand}" />
+                                        </Grid>
+
+                                        <Separator Opacity="0.3" />
+
+                                        <!-- 第 2 行：自定义 MCU 指令独立专行（SPS 采样设置 + 同步档位 + 可编辑协议说明子窗口） -->
+                                        <Grid ColumnDefinitions="Auto,135,Auto,*,Auto" ColumnSpacing="8">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="自定义指令 — SPS 采样率设置:"
+                                                       FontSize="12.5"
+                                                       VerticalAlignment="Center" />
+
+                                            <ComboBox Grid.Column="1"
+                                                      HorizontalAlignment="Stretch"
+                                                      IsEnabled="{Binding CanEditParametersAndIdle}"
+                                                      ItemsSource="{Binding AvailableAdcSpsRates}"
+                                                      SelectedItem="{Binding SelectedAdcSps}" />
+
+                                            <Button Grid.Column="2"
+                                                    Content="同步档位 (0x11)"
+                                                    Command="{Binding ApplyAdcSpsCommand}" />
+
+                                            <Button Grid.Column="4"
+                                                    Content="协议与指令说明文档..."
+                                                    Command="{Binding OpenProtocolDocCommand}" />
+                                        </Grid>
+
+                                        <Separator Opacity="0.3" />
+
+                                        <!-- 第 3 行：上下并列二选一（TXT / 16进制）+ 暂停刷新 / 暂停读取 / 写日志勾选 + 日志按钮 -->
+                                        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="12">
+                                            <!-- TXT解析 与 16进制解析 上下并列二选一 -->
+                                            <StackPanel Grid.Column="0"
+                                                        Orientation="Vertical"
+                                                        Spacing="2"
+                                                        VerticalAlignment="Center">
+                                                <RadioButton GroupName="SerialDisplayFormatGroup"
+                                                             IsChecked="{Binding IsTxtDisplayMode}"
+                                                             Content="TXT 解析"
+                                                             FontSize="12"
+                                                             MinHeight="22" />
+                                                <RadioButton GroupName="SerialDisplayFormatGroup"
+                                                             IsChecked="{Binding IsHexDisplayMode}"
+                                                             Content="16进制解析 (HEX)"
+                                                             FontSize="12"
+                                                             MinHeight="22" />
+                                            </StackPanel>
+
+                                            <!-- 三个状态勾选项 -->
+                                            <WrapPanel Grid.Column="1"
+                                                       Orientation="Horizontal"
+                                                       VerticalAlignment="Center">
+                                                <CheckBox IsChecked="{Binding IsUiRefreshPaused}"
+                                                          Content="暂停刷新实时数据"
+                                                          Margin="0,0,12,0"
+                                                          FontSize="12"
+                                                          ToolTip.Tip="勾上仅暂停界面列表刷新，不影响后台接收数据流与日志" />
+                                                <CheckBox IsChecked="{Binding IsIdleReadPaused}"
+                                                          Content="暂停读取"
+                                                          Margin="0,0,12,0"
+                                                          FontSize="12"
+                                                          ToolTip.Tip="空闲时停止高频串口解析读取（保持打开并占用串口）；测试实验与正式实验自动接管读取" />
+                                                <CheckBox IsChecked="{Binding EnableSerialFileLog}"
+                                                          Content="实时写入 txt 日志"
+                                                          FontSize="12" />
+                                            </WrapPanel>
+
+                                            <Button Grid.Column="3"
+                                                    VerticalAlignment="Center"
+                                                    Content="打开日志"
+                                                    Padding="10,4"
+                                                    Command="{Binding OpenSerialLogFileCommand}" />
+
+                                            <Button Grid.Column="4"
+                                                    VerticalAlignment="Center"
+                                                    Content="清空显示"
+                                                    Padding="10,4"
+                                                    Command="{Binding ClearSerialLogsCommand}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 信息展示区：5 条可视 / 100 条滑动列表 + 下方独立新增一行显示串口最新信息 -->
+                                <Border Classes="display-zone">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Classes="zone-tag" Text="信息展示 — 实时消息流 (可视 5 条 / 滑动缓存 100 条)" />
+
+                                        <ListBox Classes="serial-feed"
+                                                 Height="116"
+                                                 ItemsSource="{Binding SerialLogs}"
+                                                 FontFamily="Monospace"
+                                                 FontSize="12" />
+
+                                        <Separator Opacity="0.3" />
+
+                                        <!-- 栏目下方独立新增一行：串口最新信息汇总（不与标题栏挤在一起） -->
+                                        <Grid ColumnDefinitions="1.35*,1.15*,1.25*,Auto" ColumnSpacing="10">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding SerialConnectionInfo}"
+                                                       FontSize="12"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding LatestAdcDisplay}"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       FontFamily="Monospace"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding SerialStreamModeInfo}"
+                                                       FontSize="12"
+                                                       Opacity="0.82"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="3"
+                                                       Text="{Binding ReceivedFrameCount, StringFormat='累计接收: {0} 帧'}"
+                                                       FontSize="12"
+                                                       FontFamily="Monospace"
+                                                       Opacity="0.8"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- 步骤 2 / 步骤 3 分割线 -->
+                            <Separator Classes="step-divider" />
+
+                            <!-- ==================== 步骤 3 ==================== -->
+                            <StackPanel Spacing="8" IsEnabled="{Binding CanEditParametersAndIdle}">
+                                <TextBlock Text="3. 投影图案切换的控制设置 (带默认安全校验锁)"
+                                           FontSize="14.5"
+                                           FontWeight="SemiBold" />
+
+                                <!-- 操作设置区 -->
+                                <Border Classes="control-zone">
+                                    <StackPanel Spacing="8">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Classes="zone-tag" Text="操作设置 — 切换频率、采样点数、稳定等待与差分模式" VerticalAlignment="Center" />
+                                            <Button Grid.Column="1"
+                                                    Content="立即校验设置"
+                                                    Padding="10,3"
+                                                    FontSize="12"
+                                                    Command="{Binding ManualValidateSettingsCommand}" />
+                                        </Grid>
+
+                                        <!-- 设置 1 -->
+                                        <Grid ColumnDefinitions="205,145,*" ColumnSpacing="10">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="图案切换频率 (Hz):"
+                                                       FontSize="13"
+                                                       VerticalAlignment="Center" />
+                                            <NumericUpDown Grid.Column="1"
+                                                           Value="{Binding SwitchFrequencyHz}"
+                                                           LostFocus="OnStep3ControlLostFocus"
+                                                           Minimum="0.01"
+                                                           Maximum="1000"
+                                                           Increment="1.0"
+                                                           FormatString="0.##" />
+                                            <TextBlock Grid.Column="2"
+                                                       Text="最多 2 位小数 (默认 20.0 Hz)"
+                                                       FontSize="12"
+                                                       Opacity="0.72"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+
+                                        <!-- 设置 2 -->
+                                        <Grid ColumnDefinitions="205,145,*" ColumnSpacing="10">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="每帧投影图案采样点数:"
+                                                       FontSize="13"
+                                                       VerticalAlignment="Center" />
+                                            <NumericUpDown Grid.Column="1"
+                                                           Value="{Binding SamplesPerFrame}"
+                                                           LostFocus="OnStep3ControlLostFocus"
+                                                           Minimum="1"
+                                                           Maximum="10000"
+                                                           Increment="1"
+                                                           FormatString="0" />
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding SamplesPerFrameHint}"
+                                                       FontSize="12"
+                                                       Opacity="0.86"
+                                                       VerticalAlignment="Center"
+                                                       TextWrapping="Wrap" />
+                                        </Grid>
+
+                                        <!-- 设置 3 -->
+                                        <Grid ColumnDefinitions="205,145,*" ColumnSpacing="10">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="切换后等待稳定时间 n (ms):"
+                                                       FontSize="13"
+                                                       VerticalAlignment="Center" />
+                                            <NumericUpDown Grid.Column="1"
+                                                           Value="{Binding SettleDelayMs}"
+                                                           LostFocus="OnStep3ControlLostFocus"
+                                                           Minimum="0"
+                                                           Maximum="100000"
+                                                           Increment="0.5"
+                                                           FormatString="0.##" />
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding SettleDelayHint}"
+                                                       FontSize="12"
+                                                       Opacity="0.86"
+                                                       VerticalAlignment="Center"
+                                                       TextWrapping="Wrap" />
+                                        </Grid>
+
+                                        <!-- 设置 4 -->
+                                        <CheckBox IsChecked="{Binding EnableDifferentialSampling}"
+                                                  Content="差分采样（每张图案自动输出正/负互补模式进行差分采样）"
+                                                  FontSize="13" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 信息展示区：全局安全信号状态条 + 当前设置摘要与预估整体采样时间 txt -->
+                                <Border Classes="display-zone">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Classes="zone-tag" Text="信息展示 — 安全检查状态与整体采样时间预估" />
+
+                                        <Border Classes="safety-banner"
+                                                Classes.locked="{Binding IsSafetyLocked}">
+                                            <TextBlock Text="{Binding SafetySignalStatusText}"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       TextWrapping="Wrap" />
+                                        </Border>
+
+                                        <TextBox Text="{Binding SettingsSummaryText}"
+                                                 IsReadOnly="True"
+                                                 AcceptsReturn="True"
+                                                 TextWrapping="Wrap"
+                                                 FontFamily="Monospace"
+                                                 FontSize="11.5" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- 步骤 3 / 步骤 4 分割线 -->
+                            <Separator Classes="step-divider" />
+
+                            <!-- ==================== 步骤 4 ==================== -->
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="4. 投影与采样测试栏 (受步骤 3 全局安全信号管控)"
+                                           FontSize="14.5"
+                                           FontWeight="SemiBold" />
+
+                                <!-- 操作设置区 -->
+                                <Border Classes="control-zone">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Classes="zone-tag" Text="操作设置 — 单次光学翻页测试与 M 次真实采样 CSV 测试" />
+
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button Content="{Binding SingleTestButtonText}"
+                                                    Command="{Binding SingleProjectionTestCommand}" />
+                                            <Button Content="上一张"
+                                                    Command="{Binding PreviousTestPatternCommand}" />
+                                            <Button Content="下一张"
+                                                    Command="{Binding NextTestPatternCommand}" />
+                                        </StackPanel>
+
+                                        <Grid ColumnDefinitions="Auto,120,Auto,Auto,*" ColumnSpacing="8">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="测试采样次数 M:"
+                                                       FontSize="13"
+                                                       VerticalAlignment="Center" />
+                                            <NumericUpDown Grid.Column="1"
+                                                           Value="{Binding TestSampleCountM}"
+                                                           IsEnabled="{Binding CanEditParametersAndIdle}"
+                                                           Minimum="1"
+                                                           Maximum="1000000"
+                                                           Increment="10"
+                                                           FormatString="0" />
+                                            <Button Grid.Column="2"
+                                                    Content="{Binding MTestButtonText}"
+                                                    Command="{Binding RunMTestSamplingCommand}" />
+                                            <Button Grid.Column="3"
+                                                    Content="打开测试 CSV"
+                                                    Command="{Binding OpenLastTestCsvCommand}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 信息展示区 -->
+                                <Border Classes="display-zone">
+                                    <StackPanel Spacing="5">
+                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                            <TextBlock Classes="zone-tag" Text="信息展示 — 测试进度与测试 CSV 落盘状态" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1"
+                                                       Margin="10,0"
+                                                       Text="{Binding CurrentTestFrameLabel}"
+                                                       FontSize="12"
+                                                       Opacity="0.82"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding TestRemainingTimeText}"
+                                                       FontSize="12"
+                                                       FontFamily="Monospace"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+
+                                        <ProgressBar Minimum="0"
+                                                     Maximum="100"
+                                                     Value="{Binding TestProgressPercent}"
+                                                     Height="14"
+                                                     ShowProgressText="True" />
+
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding TestProgressDetailText}"
+                                                       FontSize="11.5"
+                                                       FontFamily="Monospace"
+                                                       Opacity="0.82" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding TestCsvStatusText}"
+                                                       FontSize="11.5"
+                                                       Opacity="0.84"
+                                                       HorizontalAlignment="Right"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+
+                <!-- 左下角固定控件：左侧信息设置引导框（纯信息展示，固定在左下角） -->
+                <Border Grid.Row="1"
+                        Classes="panel-frame"
+                        Padding="12,9">
+                    <StackPanel Spacing="4">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <TextBlock Text="初始化设置引导"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding SetupChecklistText}"
+                                       FontSize="11.5"
+                                       FontFamily="Monospace"
+                                       Opacity="0.85"
+                                       HorizontalAlignment="Right" />
+                        </Grid>
+                        <TextBlock Text="{Binding SetupGuideMessage}"
+                                   FontSize="12"
+                                   Opacity="0.88"
+                                   MaxLines="2"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+            </Grid>
+
+            <!-- ======================= 右侧区域：操作控制区与固定信息展示区严格分离 ======================= -->
+            <Border Grid.Column="1" Classes="panel-frame" Padding="15,13">
+                <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowSpacing="10">
+
+                    <!-- 标题栏 -->
+                    <TextBlock Grid.Row="0"
+                               Text="正式实验采样控制"
+                               FontSize="16"
+                               FontWeight="SemiBold" />
+
+                    <!-- 右侧上部：操作设置区（CSV 保存路径配置 + 开始正式实验采样主按钮） -->
+                    <Border Grid.Row="1" Classes="control-zone">
+                        <StackPanel Spacing="9">
+                            <TextBlock Classes="zone-tag" Text="操作设置 — 数据保存路径与启动实验" />
+
+                            <StackPanel Spacing="5">
+                                <TextBlock Text="CSV 数据保存目录:" FontSize="12" Opacity="0.82" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <TextBox Grid.Column="0"
+                                             Text="{Binding CsvOutputDirectory}"
+                                             IsEnabled="{Binding CanEditParametersAndIdle}"
+                                             FontSize="12" />
+                                    <Button Grid.Column="1"
+                                            Content="选择..."
+                                            IsEnabled="{Binding CanEditParametersAndIdle}"
+                                            Command="{Binding BrowseCsvOutputDirectoryCommand}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                    <Button Grid.Column="0"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            Padding="8,4"
+                                            FontSize="12"
+                                            Content="打开数据目录"
+                                            Command="{Binding OpenCsvOutputDirectoryCommand}" />
+                                    <Button Grid.Column="1"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            Padding="8,4"
+                                            FontSize="12"
+                                            Content="打开最新实验 CSV"
+                                            Command="{Binding OpenLastExperimentCsvCommand}" />
+                                </Grid>
+                            </StackPanel>
+
+                            <Button Classes="start-experiment"
+                                    Classes.active="{Binding IsExperimentActive}"
+                                    Height="50"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center"
+                                    FontSize="15.5"
+                                    FontWeight="SemiBold"
+                                    Content="{Binding StartExperimentButtonText}"
+                                    Command="{Binding StartFormalExperimentCommand}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 操作区与信息区分割线 -->
+                    <Separator Grid.Row="2" Classes="step-divider" Margin="0,2" />
+
+                    <!-- 右侧中部固定区域：信息展示区（正式采样进度条、剩余时间与正式实验固定状态信息控件） -->
+                    <Border Grid.Row="3" Classes="display-zone">
+                        <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="9">
+                            <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="zone-tag" Text="信息展示 — 正式实验实时进度与状态监控" VerticalAlignment="Center" />
+                                <Border Grid.Column="1"
+                                        Padding="8,2"
+                                        CornerRadius="8"
+                                        BorderThickness="1"
+                                        BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                                    <TextBlock Text="{Binding ExperimentStatusBadge}"
+                                               FontSize="11.5"
+                                               FontWeight="Medium" />
+                                </Border>
+                            </Grid>
+
+                            <!-- 进度条与时间统计 -->
+                            <StackPanel Grid.Row="1" Spacing="7">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="{Binding ExperimentProgressDetailText}"
+                                               FontSize="12"
+                                               FontFamily="Monospace" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding ExperimentSavedRowsCount, StringFormat='已存 CSV: {0} 行'}"
+                                               FontSize="12"
+                                               FontFamily="Monospace" />
+                                </Grid>
+
+                                <ProgressBar Minimum="0"
+                                             Maximum="100"
+                                             Value="{Binding ExperimentProgressPercent}"
+                                             Height="18"
+                                             ShowProgressText="True" />
+
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                    <Border Padding="8,6"
+                                            CornerRadius="5"
+                                            BorderThickness="1"
+                                            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                                        <StackPanel Spacing="1">
+                                            <TextBlock Text="预估剩余时间" FontSize="11" Opacity="0.72" />
+                                            <TextBlock Text="{Binding ExperimentRemainingTimeText}"
+                                                       FontSize="14"
+                                                       FontWeight="SemiBold"
+                                                       FontFamily="Monospace" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Grid.Column="1"
+                                            Padding="8,6"
+                                            CornerRadius="5"
+                                            BorderThickness="1"
+                                            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                                        <StackPanel Spacing="1">
+                                            <TextBlock Text="累计运行时间" FontSize="11" Opacity="0.72" />
+                                            <TextBlock Text="{Binding ExperimentElapsedTimeText}"
+                                                       FontSize="14"
+                                                       FontWeight="SemiBold"
+                                                       FontFamily="Monospace" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <TextBlock Text="{Binding ExperimentCurrentFrameInfo}"
+                                           FontSize="12"
+                                           Opacity="0.86"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+
+                            <Separator Grid.Row="2" Opacity="0.3" />
+
+                            <!-- 右侧固定的正式实验状态信息控件 -->
+                            <Grid Grid.Row="3" RowDefinitions="Auto,Auto,*" RowSpacing="6">
+                                <TextBlock Grid.Row="0"
+                                           Text="正式实验状态信息"
+                                           FontSize="12.5"
+                                           FontWeight="SemiBold" />
+
+                                <Border Grid.Row="1"
+                                        Padding="8,6"
+                                        CornerRadius="5"
+                                        BorderThickness="1"
+                                        BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                                    <TextBlock Text="{Binding ExperimentFixedStatusText}"
+                                               FontSize="12"
+                                               LineHeight="17"
+                                               TextWrapping="Wrap" />
+                                </Border>
+
+                                <ListBox Grid.Row="2"
+                                         Classes="event-feed"
+                                         ItemsSource="{Binding ExperimentEventLogs}"
+                                         FontFamily="Monospace"
+                                         FontSize="11.5" />
+                            </Grid>
+                        </Grid>
+                    </Border>
+
+                    <!-- 信息区与底部操作区分割线 -->
+                    <Separator Grid.Row="4" Classes="step-divider" Margin="0,2" />
+
+                    <!-- 右侧底部：实验中断与恢复操作区 -->
+                    <Border Grid.Row="5" Classes="control-zone">
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="zone-tag" Text="操作控制 — 暂停、继续与终止实验" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                <Button Grid.Column="0"
+                                        Height="36"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        VerticalContentAlignment="Center"
+                                        Content="暂停实验"
+                                        Command="{Binding PauseExperimentCommand}" />
+
+                                <Button Grid.Column="1"
+                                        Height="36"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        VerticalContentAlignment="Center"
+                                        FontWeight="SemiBold"
+                                        Content="继续实验"
+                                        Command="{Binding ResumeExperimentCommand}" />
+                            </Grid>
+
+                            <Button Classes="terminate-experiment"
+                                    Height="42"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center"
+                                    FontSize="14.5"
+                                    FontWeight="SemiBold"
+                                    Content="终止实验"
+                                    Command="{Binding TerminateExperimentCommand}" />
+                        </StackPanel>
+                    </Border>
+
+                </Grid>
+            </Border>
+
+        </Grid>
+
+    </Grid>
+</Window>

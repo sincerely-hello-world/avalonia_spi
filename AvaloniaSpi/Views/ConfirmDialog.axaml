@@ -1,0 +1,59 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="AvaloniaSpi.Views.ConfirmDialog"
+        Width="440"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Title="确认操作">
+
+    <Window.Styles>
+        <Style Selector="Button.confirm-primary /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#16A34A" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.confirm-primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#15803D" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.confirm-danger /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#DC2626" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.confirm-danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#B91C1C" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+    </Window.Styles>
+
+    <StackPanel Margin="22,20" Spacing="16">
+        <TextBlock x:Name="HeaderText"
+                   FontSize="16"
+                   FontWeight="SemiBold"
+                   TextWrapping="Wrap" />
+
+        <TextBlock x:Name="MessageText"
+                   FontSize="13"
+                   Opacity="0.88"
+                   LineHeight="20"
+                   TextWrapping="Wrap" />
+
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="10"
+                    Margin="0,6,0,0">
+            <Button x:Name="CancelBtn"
+                    MinWidth="88"
+                    HorizontalContentAlignment="Center"
+                    Content="取消"
+                    IsCancel="True" />
+            <Button x:Name="ConfirmBtn"
+                    MinWidth="96"
+                    HorizontalContentAlignment="Center"
+                    FontWeight="SemiBold"
+                    Content="确认"
+                    IsDefault="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

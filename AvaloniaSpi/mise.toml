@@ -1,0 +1,20 @@
+[tasks.build]
+description = "编译 AvaloniaSpi 项目"
+run = "dotnet build AvaloniaSpi.csproj"
+
+[tasks.run]
+alias = "dev"
+description = "编译并运行 AvaloniaSpi 项目"
+run = "dotnet run --project AvaloniaSpi.csproj"
+
+[tasks.watch]
+description = "热重载模式运行 AvaloniaSpi"
+run = "dotnet watch run --project AvaloniaSpi.csproj"
+
+[tasks.clean]
+description = "清理编译产物"
+run = "dotnet clean AvaloniaSpi.csproj"
+
+[tasks.test]
+description = "运行 MCU 串口协议与 CSV 落盘自检"
+run = "dotnet run --project AvaloniaSpi.csproj -- --self-test"

@@ -1,0 +1,50 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="AvaloniaSpi.Views.ProtocolDocWindow"
+        Width="760"
+        Height="640"
+        MinWidth="580"
+        MinHeight="440"
+        WindowStartupLocation="CenterOwner"
+        Title="自定义 ADC 采样读取、解析逻辑与指令说明文档">
+
+    <Grid RowDefinitions="Auto,Auto,*" Margin="16,14" RowSpacing="10">
+
+        <!-- 顶部说明与操作按钮栏（遵循操作区与内容区分离） -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="ESP32-C3 / ADS1115 自定义采样协议与指令说明"
+                           FontSize="15.5"
+                           FontWeight="SemiBold" />
+                <TextBlock Text="下方文本框默认可直接编辑或做联调草稿；点击“刷新恢复默认”或重新打开此窗口即还原默认说明。"
+                           FontSize="12"
+                           Opacity="0.75" />
+            </StackPanel>
+
+            <Button Grid.Column="1"
+                    x:Name="ResetDefaultBtn"
+                    VerticalAlignment="Center"
+                    Content="刷新 / 恢复默认" />
+
+            <Button Grid.Column="2"
+                    x:Name="CloseBtn"
+                    VerticalAlignment="Center"
+                    MinWidth="76"
+                    HorizontalContentAlignment="Center"
+                    Content="关闭" />
+        </Grid>
+
+        <Separator Grid.Row="1" />
+
+        <!-- 可编辑 TXT 文档主体 -->
+        <TextBox Grid.Row="2"
+                 x:Name="DocEditor"
+                 IsReadOnly="False"
+                 AcceptsReturn="True"
+                 AcceptsTab="True"
+                 TextWrapping="Wrap"
+                 FontFamily="Monospace"
+                 FontSize="12.5" />
+
+    </Grid>
+</Window>
