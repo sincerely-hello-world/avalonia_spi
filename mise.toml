@@ -1,5 +1,5 @@
 [tasks.git]
-description = "暂存全部更改，提交并推送当前分支到 origin"
+description = "暂存全部更改，提交并通过 SSH 推送当前分支到 GitHub"
 usage = 'arg "<message>" help="提交信息"'
 shell = "{% if os() == 'windows' %}powershell.exe -NoProfile -Command{% else %}sh -ec{% endif %}"
 run = '''
@@ -11,7 +11,7 @@ git add -A
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 git commit -m "$env:usage_message"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-git push --set-upstream origin HEAD
+git -c "url.git@github.com:sincerely-hello-world/avalonia_spi.git.pushInsteadOf=https://github.com/sincerely-hello-world/avalonia_spi.git" push --set-upstream origin HEAD
 exit $LASTEXITCODE
 {% else %}
 case "$usage_message" in
@@ -19,8 +19,12 @@ case "$usage_message" in
   *) echo "Commit message required" >&2; exit 1 ;;
 esac
 git symbolic-ref --quiet --short HEAD || { echo "Check out a branch before committing" >&2; exit 1; }
+# WSL 可复用 Windows 的 SSH 密钥和已验证的主机记录。
+if [ -n "$WSL_DISTRO_NAME" ] && [ -z "$GIT_SSH_COMMAND$GIT_SSH" ] && command -v ssh.exe >/dev/null; then
+  export GIT_SSH_COMMAND=ssh.exe
+fi
 git add -A
 git commit -m "$usage_message"
-git push --set-upstream origin HEAD
+git -c "url.git@github.com:sincerely-hello-world/avalonia_spi.git.pushInsteadOf=https://github.com/sincerely-hello-world/avalonia_spi.git" push --set-upstream origin HEAD
 {% endif %}
 '''
