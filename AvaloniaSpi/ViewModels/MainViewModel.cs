@@ -24,6 +24,15 @@ public enum ExperimentRunState
     Paused
 }
 
+public enum DashboardPage
+{
+    PatternSetup = 0,
+    SerialMcu = 1,
+    TimingControl = 2,
+    SamplingTest = 3,
+    FormalExperiment = 4
+}
+
 /// <summary>
 /// 界面 A（主显示器操控仪表盘）完整视图模型。
 /// </summary>
@@ -58,12 +67,94 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private TimeSpan _experimentAccumulatedElapsed;
 
     // =========================================================================
+    // 导航与 SplitView 侧栏状态
+    // =========================================================================
+    [ObservableProperty]
+    public partial bool IsNavPaneOpen { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPage1Selected))]
+    [NotifyPropertyChangedFor(nameof(IsPage2Selected))]
+    [NotifyPropertyChangedFor(nameof(IsPage3Selected))]
+    [NotifyPropertyChangedFor(nameof(IsPage4Selected))]
+    [NotifyPropertyChangedFor(nameof(IsPage5Selected))]
+    [NotifyPropertyChangedFor(nameof(CurrentPageTitle))]
+    [NotifyPropertyChangedFor(nameof(CurrentPageSubtitle))]
+    public partial DashboardPage SelectedPage { get; set; } = DashboardPage.PatternSetup;
+
+    public bool IsPage1Selected => SelectedPage == DashboardPage.PatternSetup;
+    public bool IsPage2Selected => SelectedPage == DashboardPage.SerialMcu;
+    public bool IsPage3Selected => SelectedPage == DashboardPage.TimingControl;
+    public bool IsPage4Selected => SelectedPage == DashboardPage.SamplingTest;
+    public bool IsPage5Selected => SelectedPage == DashboardPage.FormalExperiment;
+
+    public string CurrentPageTitle => SelectedPage switch
+    {
+        DashboardPage.PatternSetup => "1. 采样图案文件夹加载与预览",
+        DashboardPage.SerialMcu => "2. 串口 MCU 数据验证",
+        DashboardPage.TimingControl => "3. 投影图案切换控制设置",
+        DashboardPage.SamplingTest => "4. 投影与采样测试",
+        DashboardPage.FormalExperiment => "5. 正式实验采样控制",
+        _ => "SPI 采样操控仪表盘"
+    };
+
+    public string CurrentPageSubtitle => SelectedPage switch
+    {
+        DashboardPage.PatternSetup => "选择并扫描 SPI 采样图案目录，确认图案数量并预览前 3 张缩略图",
+        DashboardPage.SerialMcu => "配置物理串口连接、同步 ADS1115 SPS 档位并查看实时数据流",
+        DashboardPage.TimingControl => "设定切换频率、采样点数与稳定等待时间，实时校验硬件时序安全锁",
+        DashboardPage.SamplingTest => "执行副屏单次光学翻页测试与 M 次真实采样 CSV 写入测试",
+        DashboardPage.FormalExperiment => "配置数据保存目录，启动、暂停、继续或终止正式采样实验并监控实时进度",
+        _ => string.Empty
+    };
+
+    public bool HasLoadedPatterns => DetectedPatternCount > 0;
+    public bool ShowEmptyPreviewHint => !HasPreviewPatterns;
+    public bool IsAnyTestActive => IsSingleProjectionActive || IsMTestRunning;
+
+    public string NavStep1Summary => DetectedPatternCount > 0
+        ? $"已加载 {DetectedPatternCount} 张"
+        : "内置样板图";
+
+    public string NavStep2Summary => IsSerialOpen
+        ? $"{SelectedPort} · {SelectedBaudRate}"
+        : "未连接";
+
+    public string NavStep3Summary => IsControlSettingsSafe
+        ? $"安全通过 · {SwitchFrequencyHz:0.##} Hz"
+        : "安全校验已锁定";
+
+    public string NavStep4Summary => IsMTestRunning
+        ? "M 次测试运行中"
+        : (IsSingleProjectionActive ? "单次投影开启中" : (IsSafetyLocked ? "受安全锁限制" : "测试待机"));
+
+    [RelayCommand]
+    private void ToggleNavPane() => IsNavPaneOpen = !IsNavPaneOpen;
+
+    [RelayCommand]
+    private void SelectPage1() => SelectedPage = DashboardPage.PatternSetup;
+
+    [RelayCommand]
+    private void SelectPage2() => SelectedPage = DashboardPage.SerialMcu;
+
+    [RelayCommand]
+    private void SelectPage3() => SelectedPage = DashboardPage.TimingControl;
+
+    [RelayCommand]
+    private void SelectPage4() => SelectedPage = DashboardPage.SamplingTest;
+
+    [RelayCommand]
+    private void SelectPage5() => SelectedPage = DashboardPage.FormalExperiment;
+
+    // =========================================================================
     // 步骤 1：采样图案文件夹路径选择、加载/预处理与 3 张预览图
     // =========================================================================
     [ObservableProperty]
     public partial string PatternFolderPath { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLoadedPatterns))]
+    [NotifyPropertyChangedFor(nameof(NavStep1Summary))]
     public partial int DetectedPatternCount { get; set; }
 
     [ObservableProperty]
@@ -72,6 +163,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public ObservableCollection<PatternPreviewItem> PreviewPatterns { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyPreviewHint))]
     public partial bool HasPreviewPatterns { get; set; }
 
     // =========================================================================
@@ -93,9 +185,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public IReadOnlyList<ushort> AvailableAdcSpsRates { get; } = AdcProtocolCodec.SupportedSpsRates;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NavStep2Summary))]
     public partial string SelectedPort { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NavStep2Summary))]
     public partial int SelectedBaudRate { get; set; } = 460800;
 
     [ObservableProperty]
@@ -113,6 +207,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SerialToggleButtonText))]
     [NotifyPropertyChangedFor(nameof(CanEditSerialSettings))]
+    [NotifyPropertyChangedFor(nameof(NavStep2Summary))]
     [NotifyCanExecuteChangedFor(nameof(ApplyAdcSpsCommand))]
     public partial bool IsSerialOpen { get; set; }
 
@@ -160,6 +255,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     // 步骤 3：投影图案切换的控制设置 + 默认安全检查与全局安全信号
     // =========================================================================
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NavStep3Summary))]
     public partial decimal SwitchFrequencyHz { get; set; } = 20.0m;
 
     [ObservableProperty]
@@ -186,6 +282,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSafetyLocked))]
     [NotifyPropertyChangedFor(nameof(SafetySignalStatusText))]
+    [NotifyPropertyChangedFor(nameof(NavStep3Summary))]
+    [NotifyPropertyChangedFor(nameof(NavStep4Summary))]
     [NotifyCanExecuteChangedFor(nameof(SingleProjectionTestCommand))]
     [NotifyCanExecuteChangedFor(nameof(PreviousTestPatternCommand))]
     [NotifyCanExecuteChangedFor(nameof(NextTestPatternCommand))]
@@ -207,6 +305,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     // =========================================================================
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SingleTestButtonText))]
+    [NotifyPropertyChangedFor(nameof(IsAnyTestActive))]
+    [NotifyPropertyChangedFor(nameof(NavStep4Summary))]
     public partial bool IsSingleProjectionActive { get; set; }
 
     public string SingleTestButtonText => IsSingleProjectionActive ? "关闭单次投影" : "单次投影测试";
@@ -223,6 +323,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MTestButtonText))]
     [NotifyPropertyChangedFor(nameof(CanEditParametersAndIdle))]
+    [NotifyPropertyChangedFor(nameof(IsAnyTestActive))]
+    [NotifyPropertyChangedFor(nameof(NavStep4Summary))]
     [NotifyCanExecuteChangedFor(nameof(ApplyAdcSpsCommand))]
     public partial bool IsMTestRunning { get; set; }
 
@@ -626,7 +728,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                     try
                     {
                         using var fs = File.OpenRead(file);
-                        var thumb = Bitmap.DecodeToWidth(fs, 180, BitmapInterpolationMode.MediumQuality);
+                        var thumb = Bitmap.DecodeToWidth(fs, 320, BitmapInterpolationMode.MediumQuality);
                         list.Add(new PatternPreviewItem
                         {
                             IndexLabel = $"#{i + 1}",

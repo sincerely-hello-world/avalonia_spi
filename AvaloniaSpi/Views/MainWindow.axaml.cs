@@ -106,8 +106,8 @@ public partial class MainWindow : Window
 
         var workArea = primary.WorkingArea;
         var scaling = primary.Scaling <= 0 ? 1.0 : primary.Scaling;
-        int winPxWidth = (int)((Width > 0 ? Width : 1280) * scaling);
-        int winPxHeight = (int)((Height > 0 ? Height : 900) * scaling);
+        int winPxWidth = (int)((Width > 0 ? Width : 1240) * scaling);
+        int winPxHeight = (int)((Height > 0 ? Height : 820) * scaling);
 
         int x = workArea.X + Math.Max(0, (workArea.Width - winPxWidth) / 2);
         int y = workArea.Y + Math.Max(0, (workArea.Height - winPxHeight) / 2);

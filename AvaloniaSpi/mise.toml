@@ -1,20 +1,31 @@
+[tools]
+dotnet = "11.0.101"
+
+[tasks.init]
+description = "安装项目指定的 .NET SDK 和 Avalonia 项目模板"
+run = [
+    "mise install dotnet",
+    "mise exec -- dotnet new install Avalonia.Templates",
+]
+
+
 [tasks.build]
 description = "编译 AvaloniaSpi 项目"
-run = "dotnet build AvaloniaSpi.csproj"
+run = "mise exec -- dotnet build AvaloniaSpi.csproj"
 
 [tasks.run]
 alias = "dev"
 description = "编译并运行 AvaloniaSpi 项目"
-run = "dotnet run --project AvaloniaSpi.csproj"
+run = "mise exec -- dotnet run --project AvaloniaSpi.csproj"
 
 [tasks.watch]
 description = "热重载模式运行 AvaloniaSpi"
-run = "dotnet watch run --project AvaloniaSpi.csproj"
+run = "mise exec -- dotnet watch run --project AvaloniaSpi.csproj"
 
 [tasks.clean]
 description = "清理编译产物"
-run = "dotnet clean AvaloniaSpi.csproj"
+run = "mise exec -- dotnet clean AvaloniaSpi.csproj"
 
 [tasks.test]
 description = "运行 MCU 串口协议与 CSV 落盘自检"
-run = "dotnet run --project AvaloniaSpi.csproj -- --self-test"
+run = "mise exec -- dotnet run --project AvaloniaSpi.csproj -- --self-test"
