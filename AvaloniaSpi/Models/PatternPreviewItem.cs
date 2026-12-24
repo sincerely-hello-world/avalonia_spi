@@ -12,6 +12,9 @@ public sealed class PatternPreviewItem : IDisposable
     public required string IndexLabel { get; init; }
     public required string FileName { get; init; }
     public required Bitmap Thumbnail { get; init; }
+    public int PatternIndex { get; init; }
+    public string? FilePath { get; init; }
+    public bool IsBuiltInSample { get; init; }
 
     public void Dispose()
     {

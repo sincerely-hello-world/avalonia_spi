@@ -14,11 +14,26 @@
         ShowInTaskbar="False"
         WindowStartupLocation="Manual">
 
-    <!-- 纯黑底色 + 无插值全屏铺满图像，保证单像素成像图案像素边缘锐利且占满整个副屏 -->
-    <Image Source="{Binding CurrentPattern}"
-           Stretch="Fill"
-           HorizontalAlignment="Stretch"
-           VerticalAlignment="Stretch"
-           RenderOptions.BitmapInterpolationMode="None" />
+    <!-- 背景色 + 物理像素坐标系映射 + 有效区域内等比无插值缩放 -->
+    <Grid Background="{Binding BackgroundBrush}">
+        <Viewbox Stretch="Fill">
+            <Canvas Width="{Binding ScreenWidth}"
+                    Height="{Binding ScreenHeight}"
+                    ClipToBounds="True">
+                <Border Canvas.Left="{Binding RegionOffsetX}"
+                        Canvas.Top="{Binding RegionOffsetY}"
+                        Width="{Binding RegionWidth}"
+                        Height="{Binding RegionHeight}"
+                        Background="Transparent"
+                        ClipToBounds="True">
+                    <Image Source="{Binding CurrentPattern}"
+                           Stretch="Uniform"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           RenderOptions.BitmapInterpolationMode="None" />
+                </Border>
+            </Canvas>
+        </Viewbox>
+    </Grid>
 
 </Window>

@@ -1,0 +1,11 @@
+[tasks.build]
+description = "编译 ESP32-C3 Modbus RTU One-Shot ADC 从站固件"
+run = "pio run"
+
+[tasks.upload]
+description = "编译并烧录固件到 ESP32-C3 SuperMini"
+run = "pio run -t upload"
+
+[tasks.clean]
+description = "清理 PlatformIO 构建产物"
+run = "pio run -t clean"

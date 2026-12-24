@@ -1,0 +1,110 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AvaloniaSpi.ViewModels"
+             x:Class="AvaloniaSpi.Controls.LiveReconstructionPreviewControl"
+             x:DataType="vm:LiveReconstructionViewModel">
+
+    <Border Padding="14,11"
+            CornerRadius="6"
+            Background="#0A808080"
+            BorderThickness="1"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+        <StackPanel Spacing="10">
+            <!-- 顶部标题与操作按钮 -->
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding Title}"
+                           FontSize="11.5"
+                           FontWeight="SemiBold"
+                           Opacity="0.62"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <Border Grid.Column="1"
+                        Padding="10,3"
+                        CornerRadius="8"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                    <TextBlock Text="{Binding StatusBadge}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold" />
+                </Border>
+                <Button Grid.Column="2"
+                        Padding="10,3"
+                        FontSize="11.5"
+                        Content="加载 CSV 重建"
+                        Command="{Binding LoadFromCsvCommand}" />
+                <Button Grid.Column="3"
+                        Padding="10,3"
+                        FontSize="11.5"
+                        Content="保存预览图"
+                        Command="{Binding SavePreviewCommand}" />
+            </Grid>
+
+            <!-- 主体布局：左半区图像预览（严格占 1/2 宽度），右半区控制与解算信息 -->
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                <Border Grid.Column="0"
+                        Background="Black"
+                        CornerRadius="6"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                        MinHeight="220"
+                        MaxHeight="340"
+                        HorizontalAlignment="Stretch"
+                        ClipToBounds="True">
+                    <Grid>
+                        <Image Source="{Binding PreviewBitmap}"
+                               Stretch="Uniform"
+                               RenderOptions.BitmapInterpolationMode="None"
+                               IsVisible="{Binding HasPreview}" />
+                        <TextBlock Text="等待采样帧或点击「加载 CSV 重建」..."
+                                   FontSize="12"
+                                   Foreground="#88FFFFFF"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Margin="12"
+                                   TextAlignment="Center"
+                                   IsVisible="{Binding ShowEmptyHint}" />
+                    </Grid>
+                </Border>
+
+                <StackPanel Grid.Column="1" Spacing="9" VerticalAlignment="Center">
+                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ComboBox Width="220"
+                                  Margin="0,0,12,4"
+                                  FontSize="12"
+                                  ItemsSource="{Binding AvailableAlgorithms}"
+                                  SelectedItem="{Binding SelectedAlgorithmOption}"
+                                  DisplayMemberBinding="{Binding DisplayName}" />
+                        <CheckBox IsChecked="{Binding ClipNegativeValues}"
+                                  Margin="0,0,0,4"
+                                  FontSize="12"
+                                  Content="裁剪负值" />
+                    </WrapPanel>
+
+                    <TextBlock Text="{Binding SourceSummaryText}"
+                               FontSize="11.5"
+                               FontFamily="Monospace"
+                               Opacity="0.82"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding SourceSummaryText}" />
+
+                    <Border Padding="10,8"
+                            CornerRadius="5"
+                            BorderThickness="1"
+                            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                        <TextBlock Text="{Binding DetailText}"
+                                   FontSize="12"
+                                   FontFamily="Monospace"
+                                   TextWrapping="Wrap" />
+                    </Border>
+
+                    <TextBlock Text="低优先级后台线程每 100 帧或每 2.5 秒逐步更新，不阻塞采样采集；支持采样实时流或导入已采样 CSV 配合当前投影图案集合重建。"
+                               FontSize="11.5"
+                               Opacity="0.72"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

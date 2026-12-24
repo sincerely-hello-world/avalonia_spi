@@ -1,0 +1,141 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AvaloniaSpi.Controls.SamplingInfoPanel"
+             x:Name="PanelRoot">
+
+    <Border Padding="14,11"
+            CornerRadius="6"
+            Background="#0A808080"
+            BorderThickness="1"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+        <StackPanel Spacing="9">
+            <!-- 行 0：标题与状态徽章 -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding #PanelRoot.HeaderTitle}"
+                           FontSize="11.5"
+                           FontWeight="SemiBold"
+                           Opacity="0.62"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <Border Grid.Column="1"
+                        Padding="10,3"
+                        CornerRadius="8"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                    <TextBlock Text="{Binding #PanelRoot.StatusBadge}"
+                               FontSize="12"
+                               FontWeight="SemiBold" />
+                </Border>
+            </Grid>
+
+            <!-- 行 1：输入的采样图案集合目录 & 输出光敏采样数据目录 -->
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <Border Grid.Column="0"
+                        Padding="10,7"
+                        CornerRadius="6"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="输入的采样图案集合目录"
+                                   FontSize="11.5"
+                                   Opacity="0.72" />
+                        <TextBlock Text="{Binding #PanelRoot.InputPatternDirectory}"
+                                   FontSize="12"
+                                   FontFamily="Monospace"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding #PanelRoot.InputPatternDirectory}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1"
+                        Padding="10,7"
+                        CornerRadius="6"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="输出光敏采样数据目录"
+                                   FontSize="11.5"
+                                   Opacity="0.72" />
+                        <TextBlock Text="{Binding #PanelRoot.OutputDataDirectory}"
+                                   FontSize="12"
+                                   FontFamily="Monospace"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding #PanelRoot.OutputDataDirectory}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- 行 2：帧进度、CSV 落盘状态与进度条 -->
+            <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding #PanelRoot.ProgressDetailText}"
+                               FontSize="12.5"
+                               FontFamily="Monospace" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding #PanelRoot.CsvBufferStatusText}"
+                               FontSize="12.5"
+                               FontFamily="Monospace"
+                               HorizontalAlignment="Right"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding #PanelRoot.CsvBufferStatusText}" />
+                </Grid>
+
+                <ProgressBar Minimum="0"
+                             Maximum="100"
+                             Value="{Binding #PanelRoot.ProgressPercent}"
+                             Height="18"
+                             ShowProgressText="True" />
+            </StackPanel>
+
+            <!-- 行 3：预估剩余时间、累计运行时间、当前采样帧 -->
+            <Grid ColumnDefinitions="*,*,1.35*" ColumnSpacing="10">
+                <Border Grid.Column="0"
+                        Padding="10,7"
+                        CornerRadius="6"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="预估剩余时间" FontSize="11.5" Opacity="0.72" />
+                        <TextBlock Text="{Binding #PanelRoot.RemainingTimeText}"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   FontFamily="Monospace"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1"
+                        Padding="10,7"
+                        CornerRadius="6"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="累计运行时间" FontSize="11.5" Opacity="0.72" />
+                        <TextBlock Text="{Binding #PanelRoot.ElapsedTimeText}"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   FontFamily="Monospace"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2"
+                        Padding="10,7"
+                        CornerRadius="6"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="当前采样帧" FontSize="11.5" Opacity="0.72" />
+                        <TextBlock Text="{Binding #PanelRoot.CurrentFrameInfo}"
+                                   FontSize="12.5"
+                                   FontWeight="Medium"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding #PanelRoot.CurrentFrameInfo}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

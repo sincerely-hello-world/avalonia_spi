@@ -6,14 +6,14 @@
         MinWidth="580"
         MinHeight="440"
         WindowStartupLocation="CenterOwner"
-        Title="自定义 ADC 采样读取、解析逻辑与指令说明文档">
+        Title="Modbus RTU 单次触发 (One-Shot) 协议与指令说明文档">
 
     <Grid RowDefinitions="Auto,Auto,*" Margin="16,14" RowSpacing="10">
 
         <!-- 顶部说明与操作按钮栏（遵循操作区与内容区分离） -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
             <StackPanel Spacing="2" VerticalAlignment="Center">
-                <TextBlock Text="ESP32-C3 / ADS1115 自定义采样协议与指令说明"
+                <TextBlock Text="ESP32-C3 / ADS1115 Modbus RTU 单次触发协议与指令说明"
                            FontSize="15.5"
                            FontWeight="SemiBold" />
                 <TextBlock Text="下方文本框默认可直接编辑或做联调草稿；点击“刷新恢复默认”或重新打开此窗口即还原默认说明。"

@@ -3,9 +3,12 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using Avalonia.Styling;
 using AvaloniaSpi.ViewModels;
 
 namespace AvaloniaSpi.Views;
@@ -16,10 +19,38 @@ public partial class MainWindow : Window
     private ProjectionViewModel? _projectionViewModel;
     private ProtocolDocWindow? _protocolDocWindow;
     private bool _placedOnPrimary;
+    private bool _isDraggingProjectionRegion;
+    private Point _dragStartCanvasPoint;
+    private int _dragStartOffsetX;
+    private int _dragStartOffsetY;
 
     public MainWindow()
     {
         InitializeComponent();
+        ActualThemeVariantChanged += OnActualThemeVariantChanged;
+    }
+
+    private bool ResolveCurrentIsDarkTheme()
+    {
+        var variant = ActualThemeVariant;
+        if (variant == ThemeVariant.Default && Application.Current is { } app)
+        {
+            variant = app.ActualThemeVariant;
+            if (variant == ThemeVariant.Default)
+            {
+                var platformVariant = app.PlatformSettings?.GetColorValues().ThemeVariant;
+                return platformVariant == PlatformThemeVariant.Dark;
+            }
+        }
+        return variant == ThemeVariant.Dark;
+    }
+
+    private void OnActualThemeVariantChanged(object? sender, EventArgs e)
+    {
+        if (DataContext is MainViewModel vm)
+        {
+            vm.SyncInitialTheme(ResolveCurrentIsDarkTheme());
+        }
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -29,6 +60,8 @@ public partial class MainWindow : Window
         if (DataContext is MainViewModel vm)
         {
             vm.PickFolderInteraction = PickFolderAsync;
+            vm.PickFileInteraction = PickFileAsync;
+            vm.PickSaveFileInteraction = PickSaveFileAsync;
             vm.ConfirmDialogInteraction = (title, message, confirmText, isDanger) =>
                 ConfirmDialog.ShowAsync(this, title, message, confirmText, isDanger);
             vm.WarningDialogInteraction = (title, message) =>
@@ -37,16 +70,89 @@ public partial class MainWindow : Window
             vm.EnsureProjectionScreenOpenInteraction = EnsureProjectionWindowOnSecondaryScreen;
             vm.CloseProjectionScreenInteraction = CloseProjectionWindow;
             vm.RefreshScreensInteraction = UpdateScreenDiagnostics;
+            vm.SyncProjectionLayoutInteraction = SyncProjectionLayout;
+            vm.SyncInitialTheme(ResolveCurrentIsDarkTheme());
+            vm.ApplyThemeInteraction = isDark =>
+            {
+                if (Application.Current is { } app)
+                {
+                    app.RequestedThemeVariant = isDark ? ThemeVariant.Dark : ThemeVariant.Light;
+                }
+            };
             UpdateScreenDiagnostics();
         }
     }
 
-    private void OnStep3ControlLostFocus(object? sender, RoutedEventArgs e)
+    private void OnTimingControlLostFocus(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainViewModel vm)
         {
             _ = vm.CommitAndCheckControlSettingsAsync(forcePopup: false);
         }
+    }
+
+    private void OnProjectionRegionPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm ||
+            !vm.EnablePreviewDragAdjust ||
+            !vm.CanEditParametersAndIdle)
+        {
+            return;
+        }
+
+        if (!e.GetCurrentPoint(ProjectionPreviewCanvas).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        _dragStartCanvasPoint = e.GetPosition(ProjectionPreviewCanvas);
+        _dragStartOffsetX = vm.ProjectionRegionOffsetX;
+        _dragStartOffsetY = vm.ProjectionRegionOffsetY;
+        _isDraggingProjectionRegion = true;
+        e.Pointer.Capture(ProjectionRegionDragTarget);
+        e.Handled = true;
+    }
+
+    private void OnProjectionRegionPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_isDraggingProjectionRegion)
+        {
+            return;
+        }
+
+        if (DataContext is not MainViewModel vm ||
+            !vm.EnablePreviewDragAdjust ||
+            !vm.CanEditParametersAndIdle)
+        {
+            _isDraggingProjectionRegion = false;
+            return;
+        }
+
+        var pos = e.GetPosition(ProjectionPreviewCanvas);
+        int nextX = _dragStartOffsetX + (int)Math.Round(pos.X - _dragStartCanvasPoint.X);
+        int nextY = _dragStartOffsetY + (int)Math.Round(pos.Y - _dragStartCanvasPoint.Y);
+        vm.SetProjectionRegionOffsetFromDrag(nextX, nextY);
+        e.Handled = true;
+    }
+
+    private void OnProjectionRegionPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_isDraggingProjectionRegion)
+        {
+            return;
+        }
+
+        _isDraggingProjectionRegion = false;
+        if (e.Pointer.Captured == ProjectionRegionDragTarget)
+        {
+            e.Pointer.Capture(null);
+        }
+        e.Handled = true;
+    }
+
+    private void OnProjectionRegionPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        _isDraggingProjectionRegion = false;
     }
 
     private void ShowOrResetProtocolDocWindow()
@@ -75,11 +181,17 @@ public partial class MainWindow : Window
             PlaceOnPrimaryScreen();
         }
 
+        if (DataContext is MainViewModel vm)
+        {
+            vm.SyncInitialTheme(ResolveCurrentIsDarkTheme());
+        }
+
         UpdateScreenDiagnostics();
     }
 
     protected override void OnClosed(EventArgs e)
     {
+        ActualThemeVariantChanged -= OnActualThemeVariantChanged;
         if (_protocolDocWindow is not null)
         {
             _protocolDocWindow.Close();
@@ -135,6 +247,9 @@ public partial class MainWindow : Window
 
         var primary = Screens.Primary ?? allScreens[0];
         var secondary = FindSecondaryScreen();
+        var targetScreen = secondary ?? primary;
+
+        vm.UpdateTargetScreenSize(targetScreen.Bounds.Width, targetScreen.Bounds.Height);
 
         if (secondary is not null)
         {
@@ -171,10 +286,80 @@ public partial class MainWindow : Window
         return selected?.TryGetLocalPath();
     }
 
+    private async Task<string?> PickFileAsync(string title, string[] extensions)
+    {
+        if (!StorageProvider.CanOpen)
+        {
+            return null;
+        }
+
+        var patterns = extensions.Select(ext => ext.StartsWith("*.", StringComparison.Ordinal) ? ext : $"*.{ext.TrimStart('.')}").ToArray();
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType(title) { Patterns = patterns },
+                FilePickerFileTypes.All
+            ]
+        });
+
+        var selected = files.FirstOrDefault();
+        return selected?.TryGetLocalPath();
+    }
+
+    private async Task<string?> PickSaveFileAsync(string title, string suggestedFileName, string[] extensions)
+    {
+        if (!StorageProvider.CanSave)
+        {
+            return null;
+        }
+
+        var patterns = extensions.Select(ext => ext.StartsWith("*.", StringComparison.Ordinal) ? ext : $"*.{ext.TrimStart('.')}").ToArray();
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedFileName = suggestedFileName,
+            DefaultExtension = "yaml",
+            FileTypeChoices =
+            [
+                new FilePickerFileType(title) { Patterns = patterns },
+                FilePickerFileTypes.All
+            ]
+        });
+
+        return file?.TryGetLocalPath();
+    }
+
+    private void SyncProjectionLayout(
+        double screenWidth,
+        double screenHeight,
+        double regionWidth,
+        double regionHeight,
+        double offsetX,
+        double offsetY,
+        Color backgroundColor)
+    {
+        _projectionViewModel?.ApplyProjectionLayout(
+            screenWidth,
+            screenHeight,
+            regionWidth,
+            regionHeight,
+            offsetX,
+            offsetY,
+            backgroundColor);
+    }
+
     private ProjectionViewModel? EnsureProjectionWindowOnSecondaryScreen()
     {
         if (_projectionWindow is not null && _projectionViewModel is not null)
         {
+            if (DataContext is MainViewModel existingVm)
+            {
+                existingVm.ApplyProjectionLayoutTo(_projectionViewModel);
+                existingVm.IsProjectionScreenOpen = true;
+            }
             return _projectionViewModel;
         }
 
@@ -187,6 +372,10 @@ public partial class MainWindow : Window
         }
 
         _projectionViewModel = new ProjectionViewModel();
+        if (DataContext is MainViewModel vm)
+        {
+            vm.ApplyProjectionLayoutTo(_projectionViewModel);
+        }
         _projectionViewModel.StopRequested += OnProjectionEscapeRequested;
 
         _projectionWindow = new ProjectionWindow
@@ -195,6 +384,11 @@ public partial class MainWindow : Window
         };
         _projectionWindow.Closed += OnProjectionWindowClosed;
         _projectionWindow.ShowFullScreenOn(targetScreen);
+
+        if (DataContext is MainViewModel openedVm)
+        {
+            openedVm.IsProjectionScreenOpen = true;
+        }
 
         if (!targetScreen.IsPrimary)
         {
@@ -233,6 +427,7 @@ public partial class MainWindow : Window
 
         if (DataContext is MainViewModel vm)
         {
+            vm.IsProjectionScreenOpen = false;
             if (vm.IsExperimentRunning)
             {
                 vm.PauseExperiment();
@@ -240,6 +435,10 @@ public partial class MainWindow : Window
             else if (vm.IsSingleProjectionActive)
             {
                 vm.IsSingleProjectionActive = false;
+            }
+            else if (vm.IsProjectionSetupTestActive)
+            {
+                vm.IsProjectionSetupTestActive = false;
             }
         }
     }
@@ -260,6 +459,11 @@ public partial class MainWindow : Window
             _projectionViewModel.StopRequested -= OnProjectionEscapeRequested;
             _projectionViewModel.Dispose();
             _projectionViewModel = null;
+        }
+
+        if (DataContext is MainViewModel vm)
+        {
+            vm.IsProjectionScreenOpen = false;
         }
     }
 }
